@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Signature Verifier</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-light: #1e293b;
+            --glass-bg: rgba(30, 41, 59, 0.4);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-blue-1: #3b82f6;
+            --accent-blue-2: #2563eb;
+            --accent-purple-1: #8b5cf6;
+            --accent-purple-2: #7c3aed;
+            --accent-green-1: #10b981;
+            --accent-green-2: #059669;
+            --error: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--bg-dark), var(--bg-light));
+            color: var(--text-primary);
+            font-family: 'Poppins', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 2rem;
+            background-attachment: fixed;
+        }
+
+        .container {
+            max-width: 800px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        /* Glass Card */
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        /* Typography */
+        .header {
+            text-align: center;
+            margin-bottom: 0.5rem;
+        }
+        h1 { font-size: 2rem; font-weight: 600; margin-bottom: 0.5rem; }
+        .header p { color: var(--text-secondary); font-size: 0.9rem; }
+        h2 { font-size: 1.25rem; font-weight: 500; margin-bottom: 1rem; color: #e2e8f0; display: flex; align-items: center; gap: 0.5rem; }
+        label { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); margin-bottom: 0.5rem; font-weight: 500; }
+
+        /* Buttons */
+        .btn-group {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            border: none;
+            color: white;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: inherit;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: scale(1.03);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-blue { background: linear-gradient(135deg, var(--accent-blue-1), var(--accent-blue-2)); }
+        .btn-purple { background: linear-gradient(135deg, var(--accent-purple-1), var(--accent-purple-2)); }
+        .btn-green { background: linear-gradient(135deg, var(--accent-green-1), var(--accent-green-2)); }
+        .btn-outline { 
+            background: transparent; 
+            border: 1px solid var(--glass-border); 
+            color: var(--text-primary);
+        }
+        .btn-outline:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        /* Inputs & Textareas */
+        .input-wrapper {
+            position: relative;
+        }
+
+        textarea {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            padding: 1rem;
+            font-family: monospace;
+            font-size: 0.8rem;
+            resize: vertical;
+            min-height: 120px;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--accent-blue-1);
+        }
+
+        /* Grids */
+        .keys-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 768px) {
+            .keys-grid { grid-template-columns: 1fr; }
+            .btn-group { flex-direction: column; }
+        }
+
+        .icon-btn {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            color: white;
+            padding: 0.3rem 0.5rem;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 0.8rem;
+            backdrop-filter: blur(4px);
+        }
+
+        .icon-btn:hover { 
+            background: rgba(255, 255, 255, 0.2); 
+            transform: translateY(-1px);
+        }
+
+        .code-box {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            padding: 1rem;
+            font-family: monospace;
+            font-size: 0.8rem;
+            word-break: break-all;
+            margin-bottom: 1rem;
+            min-height: 50px;
+            color: var(--text-secondary);
+        }
+
+        .code-box.filled {
+            color: var(--text-primary);
+        }
+
+        /* Toast Notifications */
+        #toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toast {
+            background: rgba(30, 41, 59, 0.95);
+            backdrop-filter: blur(10px);
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            border-left: 4px solid var(--accent-blue-1);
+            transform: translateX(120%);
+            animation: slideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards, fadeOut 0.3s forwards 2.7s;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        @keyframes slideIn { to { transform: translateX(0); } }
+        @keyframes fadeOut { to { opacity: 0; } }
+
+        /* Verification Result */
+        .result-box {
+            margin-top: 1rem;
+            padding: 1.25rem;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: 500;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--glass-border);
+            transition: all 0.3s ease;
+            font-size: 1.1rem;
+        }
+
+        .success { 
+            color: #10b981; 
+            border-color: rgba(16, 185, 129, 0.5); 
+            background: rgba(16, 185, 129, 0.1); 
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.1);
+        }
+        .error { 
+            color: #ef4444; 
+            border-color: rgba(239, 68, 68, 0.5); 
+            background: rgba(239, 68, 68, 0.1); 
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.1);
+        }
+
+        .actions { 
+            display: flex; 
+            gap: 1rem; 
+            justify-content: center; 
+            margin-top: 1rem; 
+        }
+    </style>
+</head>
+<body>
+    <div id="toast-container"></div>
+    
+    <div class="container">
+        <div class="header">
+            <h1>Digital Signature Verifier</h1>
+            <p>RSA-PSS & SHA-256 Public Key Cryptography</p>
+        </div>
+
+        <!-- 1. Key Generation -->
+        <div class="section glass-card">
+            <h2>🔑 1. Key Generation</h2>
+            <div class="btn-group">
+                <button id="btnGenerate" class="btn btn-blue">Generate Key Pair</button>
+                <button id="btnDownload" class="btn btn-outline" disabled>📥 Download Keys</button>
+            </div>
+            <div class="keys-grid">
+                <div>
+                    <label>Public Key (Used for Verification)</label>
+                    <div class="input-wrapper">
+                        <textarea id="pubKey" readonly placeholder="Public key will appear here..."></textarea>
+                        <button class="icon-btn copy-btn" data-target="pubKey">📋 Copy</button>
+                    </div>
+                </div>
+                <div>
+                    <label>Private Key (Used for Signing)</label>
+                    <div class="input-wrapper">
+                        <textarea id="privKey" readonly placeholder="Private key will appear here..."></textarea>
+                        <button class="icon-btn copy-btn" data-target="privKey">📋 Copy</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Message Input -->
+        <div class="section glass-card">
+            <h2>📝 2. Message Input</h2>
+            <label>Enter Message</label>
+            <div class="input-wrapper">
+                <textarea id="message" placeholder="Type the message you want to securely sign..."></textarea>
+            </div>
+        </div>
+
+        <!-- 3. Signature Output -->
+        <div class="section glass-card">
+            <h2>🔐 3. Sign Message</h2>
+            <div class="btn-group">
+                <button id="btnSign" class="btn btn-purple">Sign Message</button>
+            </div>
+            
+            <label>SHA-256 Hash (Message Digest)</label>
+            <div class="input-wrapper">
+                <div class="code-box" id="hashOutput">Waiting for signature...</div>
+                <button class="icon-btn copy-btn" data-target="hashOutput">📋 Copy</button>
+            </div>
+            
+            <label>Digital Signature (Base64)</label>
+            <div class="input-wrapper">
+                <div class="code-box" id="sigOutput">Waiting for signature...</div>
+                <button class="icon-btn copy-btn" data-target="sigOutput">📋 Copy</button>
+            </div>
+        </div>
+
+        <!-- 4. Verification -->
+        <div class="section glass-card">
+            <h2>🛡️ 4. Verify Signature</h2>
+            <div class="btn-group">
+                <button id="btnVerify" class="btn btn-green">Verify Signature</button>
+            </div>
+            
+            <div class="result-box" id="verifyResult">
+                Status: Pending Verification
+            </div>
+        </div>
+        
+        <!-- Actions -->
+        <div class="actions">
+            <button id="btnClear" class="btn btn-outline">🗑️ Clear All</button>
+            <a href="index.html" class="btn btn-outline">🏠 Back to Home</a>
+        </div>
+    </div>
+    
+    <script>
+        // Global State
+        let publicKeyObj = null;
+        let privateKeyObj = null;
+        let signatureBuffer = null;
+
+        // DOM Elements
+        const btnGenerate = document.getElementById('btnGenerate');
+        const btnDownload = document.getElementById('btnDownload');
+        const btnSign = document.getElementById('btnSign');
+        const btnVerify = document.getElementById('btnVerify');
+        const btnClear = document.getElementById('btnClear');
+        const verifyResult = document.getElementById('verifyResult');
+
+        // Helpers
+        function arrayBufferToBase64(buffer) {
+            let binary = '';
+            const bytes = new Uint8Array(buffer);
+            for (let i = 0; i < bytes.byteLength; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return window.btoa(binary);
+        }
+
+        function formatPEM(base64Data, type) {
+            const wrapped = base64Data.match(/.{1,64}/g).join('\n');
+            return `-----BEGIN ${type} KEY-----\n${wrapped}\n-----END ${type} KEY-----`;
+        }
+
+        function str2ab(str) {
+            const encoder = new TextEncoder();
+            return encoder.encode(str);
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.innerText = message;
+            
+            if (type === 'success') toast.style.borderLeftColor = '#10b981';
+            if (type === 'error') toast.style.borderLeftColor = '#ef4444';
+            if (type === 'warning') toast.style.borderLeftColor = '#f59e0b';
+            
+            container.appendChild(toast);
+            setTimeout(() => { toast.remove(); }, 3000);
+        }
+
+        // Copy functionality
+        document.querySelectorAll('.copy-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const targetId = e.target.getAttribute('data-target');
+                const element = document.getElementById(targetId);
+                const text = element.value !== undefined ? element.value : element.innerText;
+                
+                if (text && text !== 'Waiting for signature...') {
+                    navigator.clipboard.writeText(text);
+                    showToast('Copied to clipboard!', 'success');
+                } else {
+                    showToast('Nothing to copy.', 'warning');
+                }
+            });
+        });
+
+        // 1. Generate Key Pair
+        btnGenerate.addEventListener('click', async () => {
+            try {
+                btnGenerate.disabled = true;
+                btnGenerate.innerHTML = '⏳ Generating...';
+                
+                const keyPair = await window.crypto.subtle.generateKey(
+                    {
+                        name: "RSA-PSS",
+                        modulusLength: 2048,
+                        publicExponent: new Uint8Array([1, 0, 1]),
+                        hash: "SHA-256"
+                    },
+                    true,
+                    ["sign", "verify"]
+                );
+                
+                publicKeyObj = keyPair.publicKey;
+                privateKeyObj = keyPair.privateKey;
+                
+                const exportedPublicKey = await window.crypto.subtle.exportKey("spki", publicKeyObj);
+                const exportedPrivateKey = await window.crypto.subtle.exportKey("pkcs8", privateKeyObj);
+                
+                const pubBase64 = arrayBufferToBase64(exportedPublicKey);
+                const privBase64 = arrayBufferToBase64(exportedPrivateKey);
+                
+                document.getElementById('pubKey').value = formatPEM(pubBase64, 'PUBLIC');
+                document.getElementById('privKey').value = formatPEM(privBase64, 'PRIVATE');
+                
+                btnDownload.disabled = false;
+                showToast('RSA Key Pair Generated!', 'success');
+                
+            } catch (err) {
+                showToast('Error generating keys.', 'error');
+                console.error(err);
+            } finally {
+                btnGenerate.disabled = false;
+                btnGenerate.innerHTML = 'Generate Key Pair';
+            }
+        });
+
+        // 2. Download Keys
+        btnDownload.addEventListener('click', () => {
+            if (!publicKeyObj || !privateKeyObj) return;
+            
+            const pubPem = document.getElementById('pubKey').value;
+            const privPem = document.getElementById('privKey').value;
+            
+            const keysText = `--- PUBLIC KEY ---\n${pubPem}\n\n--- PRIVATE KEY ---\n${privPem}`;
+            const blob = new Blob([keysText], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'rsa_keypair.txt';
+            a.click();
+            URL.revokeObjectURL(url);
+            
+            showToast('Keys downloaded securely.', 'success');
+        });
+
+        // 3. Sign Message
+        btnSign.addEventListener('click', async () => {
+            if (!privateKeyObj) {
+                showToast('Please generate keys first.', 'error');
+                return;
+            }
+            const message = document.getElementById('message').value;
+            if (!message) {
+                showToast('Please enter a message to sign.', 'warning');
+                return;
+            }
+            
+            try {
+                btnSign.disabled = true;
+                btnSign.innerHTML = '⏳ Signing...';
+                
+                const data = str2ab(message);
+                
+                // SHA-256 Hash
+                const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
+                const hashArray = Array.from(new Uint8Array(hashBuffer));
+                const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+                
+                const hashOut = document.getElementById('hashOutput');
+                hashOut.innerText = hashHex;
+                hashOut.classList.add('filled');
+                
+                // Sign
+                signatureBuffer = await window.crypto.subtle.sign(
+                    {
+                        name: "RSA-PSS",
+                        saltLength: 32,
+                    },
+                    privateKeyObj,
+                    data
+                );
+                
+                const sigOut = document.getElementById('sigOutput');
+                sigOut.innerText = arrayBufferToBase64(signatureBuffer);
+                sigOut.classList.add('filled');
+                
+                showToast('Message Signed Successfully!', 'success');
+                
+                verifyResult.className = 'result-box';
+                verifyResult.innerHTML = 'Status: Pending Verification';
+                
+            } catch (err) {
+                showToast('Error signing message.', 'error');
+                console.error(err);
+            } finally {
+                btnSign.disabled = false;
+                btnSign.innerHTML = 'Sign Message';
+            }
+        });
+
+        // 4. Verify Signature
+        btnVerify.addEventListener('click', async () => {
+            if (!publicKeyObj || !signatureBuffer) {
+                showToast('Generate keys and sign a message first.', 'error');
+                return;
+            }
+            
+            try {
+                btnVerify.disabled = true;
+                btnVerify.innerHTML = '⏳ Verifying...';
+                
+                const message = document.getElementById('message').value;
+                const data = str2ab(message);
+                
+                const isValid = await window.crypto.subtle.verify(
+                    {
+                        name: "RSA-PSS",
+                        saltLength: 32,
+                    },
+                    publicKeyObj,
+                    signatureBuffer,
+                    data
+                );
+                
+                if (isValid) {
+                    verifyResult.className = 'result-box success';
+                    verifyResult.innerHTML = '✅ Signature Verified<br><span style="font-size:0.9rem;font-weight:400">Message integrity and authenticity confirmed.</span>';
+                    showToast('Valid Signature!', 'success');
+                } else {
+                    verifyResult.className = 'result-box error';
+                    verifyResult.innerHTML = '❌ Invalid Signature<br><span style="font-size:0.9rem;font-weight:400">Message was altered or signed by a different key.</span>';
+                    showToast('Invalid Signature!', 'error');
+                }
+                
+            } catch (err) {
+                verifyResult.className = 'result-box error';
+                verifyResult.innerHTML = '❌ Verification Failed<br><span style="font-size:0.9rem;font-weight:400">An error occurred during verification.</span>';
+                showToast('Verification Error', 'error');
+                console.error(err);
+            } finally {
+                btnVerify.disabled = false;
+                btnVerify.innerHTML = 'Verify Signature';
+            }
+        });
+
+        // Clear All
+        btnClear.addEventListener('click', () => {
+            publicKeyObj = null;
+            privateKeyObj = null;
+            signatureBuffer = null;
+            
+            document.getElementById('pubKey').value = '';
+            document.getElementById('privKey').value = '';
+            document.getElementById('message').value = '';
+            
+            const hashOut = document.getElementById('hashOutput');
+            hashOut.innerText = 'Waiting for signature...';
+            hashOut.classList.remove('filled');
+            
+            const sigOut = document.getElementById('sigOutput');
+            sigOut.innerText = 'Waiting for signature...';
+            sigOut.classList.remove('filled');
+            
+            verifyResult.className = 'result-box';
+            verifyResult.innerHTML = 'Status: Pending Verification';
+            btnDownload.disabled = true;
+            
+            showToast('All fields cleared.', 'info');
+        });
+
+        // Reset verification status if message is modified after signing
+        document.getElementById('message').addEventListener('input', () => {
+            if (signatureBuffer) {
+                verifyResult.className = 'result-box';
+                verifyResult.innerHTML = 'Status: Message altered, please verify again.';
+            }
+        });
+    </script>
+</body>
+</html>

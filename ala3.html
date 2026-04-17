@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MAC-Based Message Authentication</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-light: #1e293b;
+            --glass-bg: rgba(30, 41, 59, 0.5);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --input-bg: rgba(15, 23, 42, 0.7);
+            
+            /* Gradients */
+            --grad-purple: linear-gradient(135deg, #8b5cf6, #7c3aed);
+            --grad-green: linear-gradient(135deg, #10b981, #059669);
+            --grad-blue: linear-gradient(135deg, #3b82f6, #2563eb);
+            --grad-red: linear-gradient(135deg, #ef4444, #dc2626);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--bg-dark), var(--bg-light));
+            color: var(--text-primary);
+            font-family: 'Poppins', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 2rem;
+            background-attachment: fixed;
+        }
+
+        .container {
+            max-width: 1000px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        /* Glass Card */
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+            transition: all 0.3s ease;
+        }
+
+        /* Typography */
+        .header {
+            text-align: center;
+            margin-bottom: 0.5rem;
+        }
+        h1 { font-size: 2.2rem; font-weight: 600; margin-bottom: 0.5rem; }
+        .header p { color: var(--text-secondary); font-size: 0.95rem; }
+        h2 { font-size: 1.25rem; font-weight: 500; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.5rem; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.75rem;}
+        label { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); margin-bottom: 0.5rem; font-weight: 600; }
+
+        /* Layout */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+        @media (max-width: 768px) {
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+
+        .panel { display: flex; flex-direction: column; }
+
+        /* Inputs */
+        .input-group { margin-bottom: 1.25rem; position: relative; }
+        
+        input, textarea {
+            width: 100%;
+            background: var(--input-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            padding: 0.8rem 1rem;
+            font-family: 'Poppins', sans-serif;
+            font-size: 0.9rem;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        
+        textarea { resize: vertical; min-height: 80px; }
+        textarea.small-text { font-family: monospace; font-size: 0.8rem; min-height: 60px; color: #a5b4fc; }
+        
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+
+        /* Password Wrapper */
+        .password-wrapper { position: relative; }
+        .password-wrapper input { padding-right: 2.5rem; }
+        .eye-btn {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            font-size: 1.1rem;
+            opacity: 0.7;
+            transition: 0.2s;
+        }
+        .eye-btn:hover { opacity: 1; }
+
+        /* Display Code Box */
+        .code-box {
+            background: var(--input-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            padding: 0.8rem 1rem;
+            font-family: monospace;
+            font-size: 0.85rem;
+            word-break: break-all;
+            color: var(--text-secondary);
+            min-height: 48px;
+            display: flex;
+            align-items: center;
+        }
+        .code-box.filled { color: #a5b4fc; }
+
+        /* Buttons */
+        .btn-group { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem; }
+        .btn {
+            padding: 0.75rem 1.2rem;
+            border-radius: 8px;
+            border: none;
+            color: white;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            flex: 1;
+            white-space: nowrap;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 6px 15px rgba(0,0,0,0.2);
+        }
+        .btn:active:not(:disabled) { transform: translateY(0) scale(0.98); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(50%); }
+
+        .btn-purple { background: var(--grad-purple); }
+        .btn-green { background: var(--grad-green); }
+        .btn-blue { background: var(--grad-blue); }
+        .btn-red { background: var(--grad-red); }
+        .btn-outline { 
+            background: transparent; 
+            border: 1px solid var(--glass-border); 
+            color: var(--text-primary);
+        }
+        .btn-outline:hover:not(:disabled) { background: rgba(255, 255, 255, 0.05); }
+
+        /* Animations */
+        .flash { animation: flashAnim 1s; }
+        @keyframes flashAnim {
+            0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); border-color: #3b82f6; }
+            100% { box-shadow: 0 0 0 15px rgba(59, 130, 246, 0); }
+        }
+        
+        .flash-error { animation: flashErrorAnim 1s; }
+        @keyframes flashErrorAnim {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); border-color: #ef4444; }
+            100% { box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
+        }
+
+        /* Results Box */
+        .result-box {
+            margin-top: 1.5rem;
+            padding: 1.25rem;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: 500;
+            background: rgba(15, 23, 42, 0.5);
+            border: 1px solid var(--glass-border);
+            transition: all 0.3s ease;
+            font-size: 1.05rem;
+        }
+        .success { 
+            color: #10b981; 
+            border-color: rgba(16, 185, 129, 0.5); 
+            background: rgba(16, 185, 129, 0.1); 
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.1);
+        }
+        .error { 
+            color: #ef4444; 
+            border-color: rgba(239, 68, 68, 0.5); 
+            background: rgba(239, 68, 68, 0.1); 
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.1);
+        }
+
+        /* Toast Notifications */
+        #toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toast {
+            background: rgba(30, 41, 59, 0.95);
+            backdrop-filter: blur(10px);
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+            border-left: 4px solid #3b82f6;
+            transform: translateX(120%);
+            animation: slideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards, fadeOut 0.3s forwards 2.7s;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+        @keyframes slideIn { to { transform: translateX(0); } }
+        @keyframes fadeOut { to { opacity: 0; } }
+
+        .explanation {
+            border-left: 4px solid #8b5cf6;
+            background: linear-gradient(90deg, rgba(139, 92, 246, 0.1), transparent);
+        }
+        
+        .copy-btn {
+            position: absolute;
+            right: 0.5rem;
+            top: 50%;
+            transform: translateY(-50%);
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 1.1rem;
+            transition: 0.2s;
+        }
+        .copy-btn:hover { color: var(--text-primary); }
+    </style>
+</head>
+<body>
+    <div id="toast-container"></div>
+    
+    <div class="container">
+        <div class="header">
+            <h1>MAC-Based Message Authentication</h1>
+            <p>Hash-based Message Authentication Code (HMAC) using SHA-256</p>
+        </div>
+
+        <div class="grid-2">
+            <!-- 1. Sender Panel -->
+            <div class="glass-card panel">
+                <h2>📤 Sender Panel</h2>
+                
+                <div class="input-group">
+                    <label>Message to Send</label>
+                    <textarea id="senderMessage">Transfer $10,000 to Account #84920.</textarea>
+                </div>
+                
+                <div class="input-group">
+                    <label>Shared Secret Key</label>
+                    <div class="password-wrapper">
+                        <input type="password" id="senderKey" value="secret_passphrase_123">
+                        <button type="button" class="eye-btn" data-target="senderKey">👁️</button>
+                    </div>
+                </div>
+                
+                <button id="btnGenerateMAC" class="btn btn-purple" style="margin-bottom: 1.25rem;">✨ Generate MAC</button>
+                
+                <div class="input-group">
+                    <label>Generated MAC (Hex Output)</label>
+                    <div style="position: relative;">
+                        <div class="code-box" id="senderMAC">Waiting for generation...</div>
+                        <button class="copy-btn" data-target="senderMAC">📋</button>
+                    </div>
+                </div>
+                
+                <div class="btn-group">
+                    <button id="btnSend" class="btn btn-blue" disabled>➡️ Send securely</button>
+                    <button id="btnTamper" class="btn btn-red" disabled>😈 Send Tampered</button>
+                </div>
+            </div>
+            
+            <!-- 2. Receiver Panel -->
+            <div class="glass-card panel">
+                <h2>📥 Receiver Panel</h2>
+                
+                <div class="input-group">
+                    <label>Received Message</label>
+                    <textarea id="recvMessage" placeholder="Waiting for incoming message..."></textarea>
+                </div>
+                
+                <div class="input-group">
+                    <label>Received MAC</label>
+                    <textarea id="recvMAC" class="small-text" placeholder="Waiting for MAC..."></textarea>
+                </div>
+                
+                <div class="input-group">
+                    <label>Receiver's Shared Key</label>
+                    <div class="password-wrapper">
+                        <input type="password" id="recvKey" value="secret_passphrase_123">
+                        <button type="button" class="eye-btn" data-target="recvKey">👁️</button>
+                    </div>
+                </div>
+                
+                <button id="btnVerifyMAC" class="btn btn-green">✅ Verify MAC</button>
+                
+                <div class="result-box" id="verifyResult">
+                    Status: Waiting for verification...
+                </div>
+            </div>
+        </div>
+
+        <div class="glass-card explanation">
+            <h2>💡 How it works</h2>
+            <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6;">
+                The sender generates a <strong>MAC (Message Authentication Code)</strong> by hashing the message along with a <strong>secret key</strong> known only to the sender and receiver. The MAC is sent alongside the message. 
+                The receiver then hashes the received message with their own copy of the secret key. If the generated MAC matches the received MAC, it proves two things:
+                <br>1. <strong>Integrity:</strong> The message was not altered in transit.
+                <br>2. <strong>Authenticity:</strong> The message came from someone who possesses the secret key.
+            </p>
+            
+            <div class="btn-group" style="justify-content: center; margin-top: 1.5rem;">
+                <button id="btnClear" class="btn btn-outline">🗑️ Clear All</button>
+                <button id="btnDownload" class="btn btn-outline" disabled>💾 Download MAC</button>
+                <a href="index.html" class="btn btn-outline">🏠 Back to Home</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const btnGenerateMAC = document.getElementById('btnGenerateMAC');
+        const btnSend = document.getElementById('btnSend');
+        const btnTamper = document.getElementById('btnTamper');
+        const btnVerifyMAC = document.getElementById('btnVerifyMAC');
+        const btnClear = document.getElementById('btnClear');
+        const btnDownload = document.getElementById('btnDownload');
+        
+        const senderMessage = document.getElementById('senderMessage');
+        const senderKey = document.getElementById('senderKey');
+        const senderMAC = document.getElementById('senderMAC');
+        
+        const recvMessage = document.getElementById('recvMessage');
+        const recvMAC = document.getElementById('recvMAC');
+        const recvKey = document.getElementById('recvKey');
+        const verifyResult = document.getElementById('verifyResult');
+
+        // Show Toast Function
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.innerText = message;
+            
+            if (type === 'success') toast.style.borderLeftColor = '#10b981';
+            if (type === 'error') toast.style.borderLeftColor = '#ef4444';
+            if (type === 'warning') toast.style.borderLeftColor = '#f59e0b';
+            if (type === 'purple') toast.style.borderLeftColor = '#8b5cf6';
+            
+            container.appendChild(toast);
+            setTimeout(() => { toast.remove(); }, 3000);
+        }
+
+        // Generate HMAC using Web Crypto API
+        async function generateHMAC(message, secretKey) {
+            const encoder = new TextEncoder();
+            const keyMaterial = await window.crypto.subtle.importKey(
+                "raw",
+                encoder.encode(secretKey),
+                { name: "HMAC", hash: "SHA-256" },
+                false,
+                ["sign", "verify"]
+            );
+            
+            const signature = await window.crypto.subtle.sign(
+                "HMAC",
+                keyMaterial,
+                encoder.encode(message)
+            );
+            
+            const hashArray = Array.from(new Uint8Array(signature));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        // Toggle Password Visibility
+        document.querySelectorAll('.eye-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const targetId = e.target.getAttribute('data-target');
+                const input = document.getElementById(targetId);
+                if (input.type === 'password') {
+                    input.type = 'text';
+                    e.target.innerText = '🙈';
+                } else {
+                    input.type = 'password';
+                    e.target.innerText = '👁️';
+                }
+            });
+        });
+
+        // Copy to clipboard
+        document.querySelectorAll('.copy-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const targetId = e.target.getAttribute('data-target');
+                let text = document.getElementById(targetId).innerText;
+                if(text && !text.includes('Waiting')) {
+                    navigator.clipboard.writeText(text);
+                    showToast('MAC copied to clipboard!', 'success');
+                } else {
+                    showToast('Nothing to copy yet.', 'warning');
+                }
+            });
+        });
+
+        // 1. Generate MAC
+        btnGenerateMAC.addEventListener('click', async () => {
+            const msg = senderMessage.value;
+            const key = senderKey.value;
+            
+            if (!msg || !key) {
+                showToast('Please provide both message and secret key.', 'error');
+                return;
+            }
+            
+            try {
+                btnGenerateMAC.disabled = true;
+                btnGenerateMAC.innerHTML = '⏳ Generating...';
+                
+                const mac = await generateHMAC(msg, key);
+                
+                senderMAC.innerText = mac;
+                senderMAC.classList.add('filled');
+                
+                btnSend.disabled = false;
+                btnTamper.disabled = false;
+                btnDownload.disabled = false;
+                
+                showToast('MAC Generated Successfully!', 'purple');
+            } catch (err) {
+                console.error(err);
+                showToast('Error generating MAC.', 'error');
+            } finally {
+                btnGenerateMAC.disabled = false;
+                btnGenerateMAC.innerHTML = '✨ Generate MAC';
+            }
+        });
+
+        // 2. Send to Receiver (Valid)
+        btnSend.addEventListener('click', () => {
+            recvMessage.value = senderMessage.value;
+            recvMAC.value = senderMAC.innerText;
+            
+            // Visual feedback
+            recvMessage.classList.add('flash');
+            recvMAC.classList.add('flash');
+            setTimeout(() => {
+                recvMessage.classList.remove('flash');
+                recvMAC.classList.remove('flash');
+            }, 1000);
+            
+            verifyResult.className = 'result-box';
+            verifyResult.innerHTML = 'Status: Message received. Waiting for verification...';
+            showToast('Message and MAC sent securely.', 'success');
+        });
+
+        // 3. Send Tampered Message
+        btnTamper.addEventListener('click', () => {
+            let msg = senderMessage.value;
+            // Modify message slightly to simulate tampering
+            msg = msg.replace('10,000', '90,000') + " (Tampered!)";
+            
+            recvMessage.value = msg;
+            recvMAC.value = senderMAC.innerText; // Keep original MAC
+            
+            // Visual feedback
+            recvMessage.classList.add('flash-error');
+            recvMAC.classList.add('flash');
+            setTimeout(() => {
+                recvMessage.classList.remove('flash-error');
+                recvMAC.classList.remove('flash');
+            }, 1000);
+            
+            verifyResult.className = 'result-box';
+            verifyResult.innerHTML = 'Status: Warning - suspicious message received.';
+            showToast('Interceptor modified the message!', 'error');
+        });
+
+        // 4. Verify MAC
+        btnVerifyMAC.addEventListener('click', async () => {
+            const msg = recvMessage.value;
+            const mac = recvMAC.value;
+            const key = recvKey.value;
+            
+            if (!msg || !mac || !key) {
+                showToast('Missing data to verify. Please fill all receiver fields.', 'warning');
+                return;
+            }
+            
+            try {
+                btnVerifyMAC.disabled = true;
+                btnVerifyMAC.innerHTML = '⏳ Verifying...';
+                
+                const generatedMAC = await generateHMAC(msg, key);
+                
+                if (generatedMAC === mac) {
+                    verifyResult.className = 'result-box success';
+                    verifyResult.innerHTML = '✅ Message is Authentic & Untampered<br><span style="font-size:0.9rem;font-weight:400;color:var(--text-secondary)">The calculated MAC matches the received MAC.</span>';
+                    showToast('Verification Passed!', 'success');
+                } else {
+                    verifyResult.className = 'result-box error';
+                    verifyResult.innerHTML = '❌ Message Integrity Compromised<br><span style="font-size:0.9rem;font-weight:400;color:var(--text-secondary)">The calculated MAC does NOT match! The message was altered or the wrong key was used.</span>';
+                    showToast('Verification Failed!', 'error');
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Error during verification.', 'error');
+            } finally {
+                btnVerifyMAC.disabled = false;
+                btnVerifyMAC.innerHTML = '✅ Verify MAC';
+            }
+        });
+
+        // Clear All
+        btnClear.addEventListener('click', () => {
+            senderMessage.value = 'Transfer $10,000 to Account #84920.';
+            senderKey.value = 'secret_passphrase_123';
+            senderMAC.innerText = 'Waiting for generation...';
+            senderMAC.classList.remove('filled');
+            
+            recvMessage.value = '';
+            recvMAC.value = '';
+            recvKey.value = 'secret_passphrase_123';
+            
+            btnSend.disabled = true;
+            btnTamper.disabled = true;
+            btnDownload.disabled = true;
+            
+            verifyResult.className = 'result-box';
+            verifyResult.innerHTML = 'Status: Waiting for verification...';
+            
+            showToast('All fields cleared and reset.', 'info');
+        });
+
+        // Download MAC
+        btnDownload.addEventListener('click', () => {
+            const mac = senderMAC.innerText;
+            if (mac && !mac.includes('Waiting')) {
+                const blob = new Blob([`Message: ${senderMessage.value}\nHMAC-SHA256: ${mac}`], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'generated_mac.txt';
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('MAC downloaded.', 'success');
+            }
+        });
+    </script>
+</body>
+</html>
